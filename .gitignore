@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+.env
+.pytest_cache/
+.DS_Store
+data/raw/
+outputs/*.safetensors
+outputs/**/checkpoint-*/
+*.bin
