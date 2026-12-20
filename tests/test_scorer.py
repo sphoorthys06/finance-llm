@@ -2,7 +2,7 @@ import pytest
 
 from finllm.data import Example
 from finllm.prompt import extract_final
-from finllm.scorer import is_correct, parse_number, score_all
+from finllm.scorer import is_correct, is_correct_strict, parse_number, score_all
 
 
 def test_extract_final_last_wins():
@@ -70,3 +70,21 @@ def test_score_all_counts_format_separately():
 def test_score_all_length_mismatch():
     with pytest.raises(ValueError):
         score_all([Example("a", "q", "c", 1.0, "1", "")], [])
+
+
+def test_label_conflict_lenient_vs_strict():
+    # real FinQA case: exe_ans 19.2 but human answer 18.6; model said 18.6
+    assert is_correct("Final answer: 18.6", 19.2, "18.6")
+    assert not is_correct_strict("Final answer: 18.6", 19.2, "18.6")
+    assert is_correct_strict("Final answer: 19.2", 19.2, "18.6")
+
+
+def test_conflict_counted():
+    exs = [Example("a", "q", "c", 19.2, "18.6", "")]
+    report, rows = score_all(exs, ["Final answer: 18.6"])
+    assert report.accuracy == 1.0 and report.strict_accuracy == 0.0
+    assert report.label_conflicts == 1 and rows[0]["conflict"] is True
+
+
+def test_wrong_answer_still_wrong_when_lenient():
+    assert not is_correct("Final answer: 3116000", 0.19495, "25%")
