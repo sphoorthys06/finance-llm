@@ -12,6 +12,7 @@ def raw_item():
             "question": "what was the percent change in net sales from 2008 to 2009?",
             "answer": "1.6%",
             "exe_ans": 0.01639,
-            "program_re": "subtract(5829, 5735), divide(#0, 5735)",
+            "program": "subtract(5829, 5735), divide(#0, 5735)",
+            "program_re": "divide(subtract(5829, 5735), 5735)",
         },
     }

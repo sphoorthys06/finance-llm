@@ -21,7 +21,7 @@ class Example:
     context: str          # report text + table, flattened for the model
     gold: float | None    # execution answer (exe_ans), full precision
     answer_text: str      # human-written answer, e.g. "14.1%"
-    program: str          # gold reasoning program, e.g. "subtract(5829, 5735), divide(#0, 5735)"
+    program: str          # gold program, FLAT form: "subtract(5829, 5735), divide(#0, 5735)"
 
 
 def download(split: str, dest_dir: str | Path = "data/raw") -> Path:
@@ -64,7 +64,7 @@ def parse_item(item: dict) -> Example:
         context=build_context(item),
         gold=_to_float(qa.get("exe_ans")),
         answer_text=str(qa.get("answer", "")).strip(),
-        program=str(qa.get("program_re", qa.get("program", ""))).strip(),
+        program=str(qa.get("program") or qa.get("program_re") or "").strip(),
     )
 
 
