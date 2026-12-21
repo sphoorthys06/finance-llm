@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 BASE_URL = "https://raw.githubusercontent.com/czyssrs/FinQA/main/dataset/{split}.json"
@@ -22,6 +22,7 @@ class Example:
     gold: float | None    # execution answer (exe_ans), full precision
     answer_text: str      # human-written answer, e.g. "14.1%"
     program: str          # gold program, FLAT form: "subtract(5829, 5735), divide(#0, 5735)"
+    evidence: list[str] = field(default_factory=list)  # annotated supporting sentences / table rows
 
 
 def download(split: str, dest_dir: str | Path = "data/raw") -> Path:
@@ -56,6 +57,13 @@ def _to_float(value) -> float | None:
         return None
 
 
+def _evidence(qa: dict) -> list[str]:
+    gi = qa.get("gold_inds")
+    if not isinstance(gi, dict):
+        return []
+    return [" ".join(str(v).split()) for v in gi.values() if str(v).strip()]
+
+
 def parse_item(item: dict) -> Example:
     qa = item["qa"]
     return Example(
@@ -65,6 +73,7 @@ def parse_item(item: dict) -> Example:
         gold=_to_float(qa.get("exe_ans")),
         answer_text=str(qa.get("answer", "")).strip(),
         program=str(qa.get("program") or qa.get("program_re") or "").strip(),
+        evidence=_evidence(qa),
     )
 
 

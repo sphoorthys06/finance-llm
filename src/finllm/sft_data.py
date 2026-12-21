@@ -94,23 +94,34 @@ def final_text(value: float, ex: Example) -> str | None:
     return None
 
 
-def solution(ex: Example) -> str:
-    """Worked solution text, or raise Unsupported."""
+MAX_FACT_CHARS = 300
+
+
+def solution(ex: Example, evidence: bool = False) -> str:
+    """Worked solution text, or raise Unsupported.
+
+    evidence=True first lists the facts FinQA annotators marked as supporting the answer,
+    so the model also learns WHICH numbers to pick, not just how to compute them.
+    """
     if ex.gold is None:
         raise Unsupported("non-numeric answer")
     lines, value = run_program(ex.program)
     final = final_text(value, ex)
     if final is None:
         raise Unsupported("program result disagrees with the label")
-    return "I will work through this step by step.\n" + "\n".join(lines) + f"\nFinal answer: {final}"
+    steps = "\n".join(lines) + f"\nFinal answer: {final}"
+    if evidence and ex.evidence:
+        facts = "\n".join(f"- {f[:MAX_FACT_CHARS]}" for f in ex.evidence)
+        return f"First I find the relevant facts, then work step by step.\nRelevant facts:\n{facts}\n{steps}"
+    return "I will work through this step by step.\n" + steps
 
 
-def build(examples: list[Example]) -> tuple[list[dict], dict[str, int]]:
+def build(examples: list[Example], evidence: bool = False) -> tuple[list[dict], dict[str, int]]:
     rows: list[dict] = []
     skipped: dict[str, int] = {}
     for ex in examples:
         try:
-            sol = solution(ex)
+            sol = solution(ex, evidence=evidence)
         except Unsupported as e:
             key = str(e).split(" ")[0] if str(e).startswith(("operation", "argument")) else str(e)
             skipped[key] = skipped.get(key, 0) + 1
@@ -121,11 +132,13 @@ def build(examples: list[Example]) -> tuple[list[dict], dict[str, int]]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="data/sft_train.jsonl")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--evidence", action="store_true", help="list supporting facts before the steps")
     ap.add_argument("--limit", type=int, default=None)
     args = ap.parse_args()
     examples = load_split(download("train"), limit=args.limit)
-    rows, skipped = build(examples)
+    rows, skipped = build(examples, evidence=args.evidence)
+    args.out = args.out or ("data/sft_train_evidence.jsonl" if args.evidence else "data/sft_train.jsonl")
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text("".join(json.dumps(r) + "\n" for r in rows))
     print(f"{len(rows)} of {len(examples)} solutions kept -> {args.out}")

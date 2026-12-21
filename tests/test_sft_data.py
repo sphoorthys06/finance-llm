@@ -87,3 +87,32 @@ def test_real_dev_cases_from_train():
     assert solution(ex).endswith("Final answer: -16.67%")
     ex2 = Example("b", "q", "c", 41932.20339, "41932", "divide(9896, 23.6%)")
     assert solution(ex2).endswith("Final answer: 41932.2")
+
+
+def test_evidence_variant_lists_facts_first():
+    ex = Example("a", "q", "c", 94.0, "94", "subtract(5829, 5735)",
+                 evidence=["net sales were 5829 in 2009", "x" * 500])
+    sol = solution(ex, evidence=True)
+    assert sol.index("Relevant facts:") < sol.index("Step 1:") < sol.index("Final answer: 94")
+    assert "- net sales were 5829 in 2009" in sol
+    assert max(len(line) for line in sol.splitlines()) <= 302
+    assert is_correct(sol, ex.gold, ex.answer_text)
+
+
+def test_evidence_variant_falls_back_without_facts():
+    ex = Example("a", "q", "c", 94.0, "94", "subtract(5829, 5735)")
+    assert "Relevant facts" not in solution(ex, evidence=True)
+
+
+def test_plain_variant_unchanged():
+    ex = Example("a", "q", "c", 94.0, "94", "subtract(5829, 5735)", evidence=["fact"])
+    assert "Relevant facts" not in solution(ex)
+
+
+def test_gold_inds_parsed(raw_item):
+    raw_item["qa"]["gold_inds"] = {"text_0": "net sales were 5829 .", "table_1": "the net sales of 2009 is 5829 ;"}
+    assert len(parse_item(raw_item).evidence) == 2
+
+
+def test_gold_inds_missing_is_empty(raw_item):
+    assert parse_item(raw_item).evidence == []
