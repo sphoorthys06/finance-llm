@@ -54,21 +54,29 @@ def _arg(token: str, results: list[float]) -> float:
     return value / 100 if pct else value
 
 
-def run_program(program: str) -> tuple[list[str], float]:
-    """Execute a FinQA program. Returns (step lines, final value)."""
+def parse_calls(program: str) -> list[tuple[str, list[str]]]:
+    """Split a FLAT FinQA program into (operation, [argument tokens])."""
     if re.search(r"\(\s*\w+\(", program):
         raise Unsupported("nested program (need the flat 'program' field)")
     calls = _CALL_RE.findall(program)
     if not calls:
         raise Unsupported("empty program")
-    results: list[float] = []
-    lines: list[str] = []
-    for i, (op, raw) in enumerate(calls):
+    out = []
+    for op, raw in calls:
         if op not in OPS:
             raise Unsupported(f"operation {op!r}")
-        parts = [p for p in raw.split(",") if p.strip()]
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
         if len(parts) != 2:
             raise Unsupported("expected two arguments")
+        out.append((op, parts))
+    return out
+
+
+def run_calls(calls: list[tuple[str, list[str]]]) -> tuple[list[str], list[float]]:
+    """Execute parsed calls. Returns (step lines, value of every step)."""
+    results: list[float] = []
+    lines: list[str] = []
+    for i, (op, parts) in enumerate(calls):
         a, b = (_arg(p, results) for p in parts)
         symbol, fn = OPS[op]
         try:
@@ -79,6 +87,12 @@ def run_program(program: str) -> tuple[list[str], float]:
             raise Unsupported("complex result")
         results.append(value)
         lines.append(f"Step {i + 1}: {fmt(a)} {symbol} {fmt(b)} = {fmt(value)}")
+    return lines, results
+
+
+def run_program(program: str) -> tuple[list[str], float]:
+    """Execute a FinQA program. Returns (step lines, final value)."""
+    lines, results = run_calls(parse_calls(program))
     return lines, results[-1]
 
 
